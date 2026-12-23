@@ -108,3 +108,67 @@ test('palabra inválida se conserva y se marca al salir', async () => {
   await word(0).fill('casa');
   assert.equal(await word(0).getAttribute('aria-invalid'), null);
 });
+
+const paste = (i, text) => word(i).evaluate((el, text) => {
+  el.focus();
+  const clipboardData = new DataTransfer();
+  clipboardData.setData('text/plain', text);
+  return el.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+}, text);
+const words = () => page.locator('#rows input[type="text"]').evaluateAll(els => els.map(e => e.value));
+const offsets = () => page.locator('#rows input[type="number"]').evaluateAll(els => els.map(e => e.value));
+
+test('offset 0 no desplaza; offset vacío usa el número de fila', async () => {
+  const es = await list('es');
+  await word(0).fill('casa'); await offset(0).fill('0');
+  await word(1).fill('casa'); await offset(1).fill('');
+  assert.equal(await out(), `casa ${at(es, es.indexOf('casa') - 2)}`);
+});
+
+test('pegar una lista la reparte en filas', async () => {
+  await paste(0, '1. casa\n2. Able, ábaco;\r\n4) video  zzz');
+  assert.deepEqual(await words(), ['casa', 'able', 'abaco', 'video', 'zzz']);
+  assert.deepEqual(await offsets(), ['1', '2', '3', '4', '5']);
+  assert.equal(await word(4).getAttribute('aria-invalid'), 'true');
+  assert.match(await out(), /\[\?video ES\/EN\] \[\?zzz\]$/);
+});
+
+test('pegar una lista no pisa palabras ya escritas', async () => {
+  await word(0).fill('casa'); await word(1).fill('zoo');
+  await paste(0, 'able abaco');
+  assert.deepEqual(await words(), ['casa', 'able', 'abaco', 'zoo']);
+});
+
+test('pegar una sola palabra se deja al navegador', async () => {
+  assert.equal(await paste(0, ' casa '), true);
+});
+
+test('una palabra con tilde se reconoce', async () => {
+  await offset(0).fill('0');
+  await word(0).fill('ábaco');
+  assert.equal(await out(), 'abaco');
+});
+
+test('ni el resultado ni la lista se pueden copiar; una palabra en su campo sí', async () => {
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await word(0).fill('casa'); await offset(0).fill('0');
+  await page.evaluate(() => navigator.clipboard.writeText('previo'));
+  const clip = () => page.evaluate(() => navigator.clipboard.readText());
+  await page.locator('h1').click();
+  await page.keyboard.press('Control+a'); await page.keyboard.press('Control+c');
+  assert.doesNotMatch(await clip(), /casa/);
+  await page.locator('#output').click({ clickCount: 3 });
+  await page.keyboard.press('Control+c');
+  assert.doesNotMatch(await clip(), /casa/);
+  // selección forzada por código: la frena el manejador de copy
+  await page.evaluate(() => getSelection().selectAllChildren(document.getElementById('output')));
+  await page.keyboard.press('Control+c');
+  assert.equal(await clip(), 'previo');
+  await word(0).focus();
+  await page.keyboard.press('Control+a'); await page.keyboard.press('Control+c');
+  assert.equal(await clip(), 'casa');
+  // pegado real desde el portapapeles
+  await page.evaluate(() => navigator.clipboard.writeText('able zoo'));
+  await word(1).focus(); await page.keyboard.press('Control+v');
+  assert.deepEqual(await words(), ['casa', 'able', 'zoo']);
+});

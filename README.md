@@ -15,6 +15,8 @@ Open `encryptor.html` directly in a browser (file://). No server needed; wordlis
 - **Encriptar (−)** resta el offset (0–2047); **Desencriptar (+)** lo suma, sea cual sea el idioma.
 - **Resultado en**: español o inglés, para toda la lista.
 - **Autocompletado**: prefijo o contiene. Solo se aplica con Enter, Tab o clic.
+- **Pegar una lista**: se reparte en filas; ignora numeración, comas y tildes.
+- **Copiar**: ni el resultado ni la lista completa se pueden copiar; solo una palabra desde su campo. Es una barrera contra copias accidentales, no una protección de seguridad.
 - **Palabras en ambas listas** (album, area, carbon, crater, dragon, elite, menu, opera, salmon, salon, video, violin): elige ES o EN en la fila; mientras tanto el resultado muestra `[?video ES/EN]`.
 
 Para revertir un resultado: misma lista de offsets, operación contraria, y como idioma de salida el de la palabra original.

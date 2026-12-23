@@ -19,7 +19,9 @@ autocomplete sin que el usuario lo confirme.
 ## Límites
 - Un solo archivo HTML, sin dependencias, funciona con file://.
 - Encriptar EN→ES y desencriptar ES→EN dan lo mismo que antes.
-- Fuera de alcance: repartir en filas una lista pegada; aceptar tildes.
+- Offset 0 significa sin desplazamiento; vacío usa el número de fila.
+- Una lista pegada se reparte en filas; se aceptan tildes.
+- Ni el resultado ni la lista completa se pueden copiar; solo una palabra desde su campo.
 
 ## Enfoques
 - **A (elegido):** el usuario elige la operación. Siempre reversible.

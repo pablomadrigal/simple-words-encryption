@@ -196,6 +196,8 @@
       border: 1px solid var(--border);
       border-radius: 6px;
       min-height: 2.5rem;
+      -webkit-user-select: none;
+      user-select: none;
       word-break: break-word;
       color: var(--accent);
     }
@@ -266,7 +268,11 @@
     function detectLangs(word) {
       return Object.keys(LISTS).filter(lang => LISTS[lang].includes(word));
     }
-    function cleanWord(input) { return input.value.trim().toLowerCase(); }
+    // Las listas están guardadas sin tildes.
+    function normalize(text) {
+      return text.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    }
+    function cleanWord(input) { return normalize(input.value); }
 
     // Idioma de la fila: '' si la palabra no es válida o si está en ambas listas y falta elegir.
     function rowLang(tr) {
@@ -276,7 +282,7 @@
     }
 
     function searchWordlists(query) {
-      const q = query.toLowerCase().trim();
+      const q = normalize(query);
       if (!q) return [];
       const isPrefix = document.querySelector('input[name="searchMode"]:checked').value === 'prefix';
       const pred = isPrefix ? w => w.startsWith(q) : w => w.includes(q);
@@ -329,7 +335,7 @@
     }
 
     function createRow(rowNum) {
-      const defaultOff = Math.max(0, Math.min(2047, rowNum || 1));
+      const defaultOff = Math.min(2047, rowNum);
       const tr = document.createElement('tr');
       const wordCell = document.createElement('td');
       wordCell.className = 'word-cell';
@@ -394,6 +400,12 @@
         updateOutput();
       });
       wordInput.addEventListener('focus', suggest);
+      wordInput.addEventListener('paste', (e) => {
+        const words = normalize(e.clipboardData.getData('text')).match(/[a-z]+/g) || [];
+        if (words.length < 2) return;
+        e.preventDefault();
+        pasteWords(tr, words);
+      });
       wordInput.addEventListener('blur', () => {
         hideAutocomplete();
         markInvalid();
@@ -431,6 +443,34 @@
       return tr;
     }
 
+    // Reparte la lista desde la fila dada: usa filas vacías y crea las que falten, sin pisar palabras.
+    function pasteWords(startRow, words) {
+      const inputOf = row => row.querySelector('input[type="text"]');
+      let prev = startRow.previousElementSibling;
+      const first = inputOf(startRow);
+      const replacesAll = first.selectionStart === 0 && first.selectionEnd === first.value.length;
+      if (first.value && !replacesAll) prev = startRow;
+      else first.value = '';
+      for (const word of words) {
+        let row = prev ? prev.nextElementSibling : rowsTbody.firstElementChild;
+        if (!row || inputOf(row).value) {
+          const position = prev ? [...rowsTbody.children].indexOf(prev) + 2 : 1;
+          const created = createRow(position);
+          rowsTbody.insertBefore(created, row);
+          row = created;
+        }
+        const input = inputOf(row);
+        input.value = word;
+        delete row.dataset.lang;
+        if (detectLangs(word).length) input.removeAttribute('aria-invalid');
+        else input.setAttribute('aria-invalid', 'true');
+        prev = row;
+      }
+      hideAutocomplete();
+      updateOutput();
+      prev.querySelector('input[type="number"]').focus();
+    }
+
     function addRow() {
       const rowNum = rowsTbody.querySelectorAll('tr').length + 1;
       const tr = createRow(rowNum);
@@ -464,10 +504,11 @@
       for (const tr of rowsTbody.querySelectorAll('tr')) {
         const wordInput = tr.querySelector('input[type="text"]');
         const offsetInput = tr.querySelector('input[type="number"]');
-        const word = (wordInput?.value || '').toLowerCase().trim();
+        const word = cleanWord(wordInput);
         if (!word) continue;
         const rowIdx = [...rowsTbody.querySelectorAll('tr')].indexOf(tr) + 1;
-        const off = offsetInput ? Math.max(0, Math.min(2047, parseInt(offsetInput.value, 10) || rowIdx)) : rowIdx;
+        const n = parseInt(offsetInput.value, 10);
+        const off = Math.max(0, Math.min(2047, Number.isNaN(n) ? rowIdx : n));
         const lang = rowLang(tr);
         if (!lang) {
           out.push(detectLangs(word).length ? `[?${word} ES/EN]` : `[?${word}]`);
@@ -477,6 +518,14 @@
         out.push(dst[(mode === 'encrypt' ? i - off + 2048 : i + off) % 2048]);
       }
       return out.join(' ');
+    }
+
+    // Ni el resultado ni la lista completa se pueden copiar o arrastrar ("seleccionar todo"
+    // incluye el valor de los campos). Solo se permite dentro de un campo, palabra por palabra.
+    for (const type of ['copy', 'cut', 'dragstart']) {
+      document.addEventListener(type, (e) => {
+        if (!e.target.closest?.('input')) e.preventDefault();
+      });
     }
 
     function updateLangCell(tr) {
