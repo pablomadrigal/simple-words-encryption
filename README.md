@@ -11,11 +11,19 @@ Encriptador mecánico que mapea palabras BIP-39 inglés ↔ español con offset 
 
 Open `encryptor.html` directly in a browser (file://). No server needed; wordlists are embedded.
 
-- **Encrypt**: inglés → español. Escribe palabras BIP-39 en inglés, aplica offset (0–2047).
-- **Decrypt**: español → inglés. Mismo offset en sentido inverso.
-- **Autocomplete**: prefijo o contiene. Selecciona con clic o Enter.
+- **Entrada**: palabras BIP-39 en español e inglés, mezcladas. Cada fila detecta su idioma.
+- **Encriptar (−)** resta el offset (0–2047); **Desencriptar (+)** lo suma, sea cual sea el idioma.
+- **Resultado en**: español o inglés, para toda la lista.
+- **Autocompletado**: prefijo o contiene. Solo se aplica con Enter, Tab o clic.
+- **Palabras en ambas listas** (album, area, carbon, crater, dragon, elite, menu, opera, salmon, salon, video, violin): elige ES o EN en la fila; mientras tanto el resultado muestra `[?video ES/EN]`.
 
-### Example
+Para revertir un resultado: misma lista de offsets, operación contraria, y como idioma de salida el de la palabra original.
 
-- Decrypt: `casa` con offset `4` → palabra en posición (índice_casa + 4) en BIP-39 inglés.
-- Encrypt: palabra en inglés con offset `4` → `casa` (si coincide el mapeo inverso).
+### Ejemplo
+
+- Desencriptar `casa` con offset `4`, resultado en inglés → palabra en posición (índice_casa + 4) de la lista inglesa.
+- Encriptar esa palabra con offset `4`, resultado en español → `casa`.
+
+## Tests
+
+`node --test tests/*.test.js` (requiere Playwright).
